@@ -2,6 +2,8 @@
 
 A successful payment **debits 1 Nile test USDT from the owner** and **credits 1 Nile test USDT to the recipient**. The relayer submits the payment to Permit2 and covers its network cost. The owner covers the cost of any token approval needed before the payment.
 
+One local CLI plays both signing roles. The owner signs a permit naming the relayer as spender. The relayer then signs the Nile transaction and supplies the recipient address, so the owner trusts it to pay the intended recipient.
+
 | Address printed by the CLI | How to identify it in a funded run | Role |
 | --- | --- | --- |
 | `Owner` | Public address of the wallet whose key is in `OWNER_PRIVATE_KEY` | Holds the USDT and signs the permit |
@@ -21,7 +23,23 @@ Run the commands in order from the project directory. Use Node 24.23.0. If you u
 | `npm run check` | TypeScript exits successfully with no errors | None | None |
 | `npm test` | The signing domain, relayer/recipient encoding, and transfer receipt checks pass | None | None |
 
-### 2. Preview the payment on Nile without funding wallets
+### Configure the Nile endpoint and contracts
+
+Both `npm run demo` and `npm run pay` read the three settings below from `.env` or your shell environment. The offline tests use the public settings in `.env.example`. For a new checkout, copy the template before running either network command.
+
+```sh
+cp -n .env.example .env
+```
+
+**Debited: none. Credited: none.** For an existing `.env`, add any missing network settings from [.env.example](.env.example).
+
+| Variable | Value to supply |
+| --- | --- |
+| `NILE_HOST` | Nile full-node base URL. The CLI appends `/jsonrpc` for JSON-RPC calls. |
+| `NILE_PERMIT2` | Base58 address of the deployed Nile Permit2 contract used for approvals, signing, and redemption |
+| `NILE_USDT` | Base58 address of the Nile test USDT contract used for token operations |
+
+### 2. Optional keyless preview on Nile
 
 ```sh
 npm run demo
@@ -31,13 +49,7 @@ npm run demo
 
 ### 3. Configure and fund three distinct Nile addresses
 
-For a new setup, create the local configuration file. If you already have a `.env`, edit it in place.
-
-```sh
-cp -n .env.example .env
-```
-
-**Debited: none. Credited: none.** This command only copies a local file. Fill in the three variables listed above using disposable Nile wallets. If you used the earlier two-wallet demo, put the previous recipient’s public address in `RECIPIENT_ADDRESS` and configure a separate `RELAYER_PRIVATE_KEY`.
+For a funded payment, fill in `OWNER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY`, and `RECIPIENT_ADDRESS` in your existing `.env` using disposable Nile wallets. If you used the earlier two-wallet demo, put the previous recipient’s public address in `RECIPIENT_ADDRESS` and configure a separate `RELAYER_PRIVATE_KEY`.
 
 Use the [Nile faucet](https://nileex.io/join/getJoinPage) to prepare the following balances.
 
@@ -51,11 +63,13 @@ The faucet supplies the funds. None of the three demo accounts spends tokens for
 
 ### 4. Send one test USDT
 
+Before running this command, verify the recipient’s Base58 address and the two wallet identities in your configuration. The CLI broadcasts automatically. Each successful run sends a new payment.
+
 ```sh
 npm run pay
 ```
 
-Check the `Owner`, `Relayer`, and `Recipient` labels in the output against your wallet addresses. Each successful run sends a **new payment**. The table shows when balances change during that command.
+The CLI prints the three public addresses as `Owner`, `Relayer`, and `Recipient`. Use them to match the balance changes below to the transaction receipt.
 
 | Stage inside `npm run pay` | USDT debited | USDT credited | Network cost |
 | --- | --- | --- | --- |
@@ -65,14 +79,14 @@ Check the `Owner`, `Relayer`, and `Recipient` labels in the output against your 
 | Relayer submits the payment and it succeeds | **Owner −1 USDT** | **Recipient +1 USDT** | **Relayer** covers redemption |
 | CLI reads the receipt, nonce, and recipient balance | None | None | None |
 
-Approval grants Permit2 permission to pull the owner’s USDT. With zero allowance, the owner approves one USDT. With a positive allowance below one USDT, the owner first resets it to zero and then approves one USDT, paying for both transactions. A sufficient allowance skips approval. The permit names the relayer as spender and expires after ten minutes. This demo trusts the relayer to use the configured recipient at redemption.
+Approval grants Permit2 permission to pull the owner’s USDT. With zero allowance, the owner approves one USDT. With a positive allowance below one USDT, the owner first resets it to zero and then approves one USDT, paying for both transactions. A sufficient allowance skips approval. The signed permit expires ten minutes after signing.
 
 Network costs use Energy and Bandwidth. If available resources cover the transaction, the fee can be zero TRX. Otherwise the submitting account pays the applicable TRX fee. The 100 TRX energy fee limit on each submitted transaction is a cap. Read the receipt for the actual cost.
 
 ### 5. Verify the debit, credit, and fee payer
 
 1. Look for `Paid 1 test USDT. Nonce consumed.` The recipient balance on that line is its **total after payment**. For example, a recipient starting with 4 USDT should show 5 USDT.
-2. Open the **Relayer-sponsored payment** link printed by the CLI. On Nile TRONSCAN, the transaction sender should match `Relayer`, and the called contract should match the SUN Permit2 address below. In the USDT `Transfer` event, check **from = Owner**, **to = Recipient**, and **amount = 1 USDT**.
+2. Open the **Relayer-sponsored payment** link printed by the CLI. On Nile TRONSCAN, the transaction sender should match `Relayer`, and the called contract should match the configured `NILE_PERMIT2` address. In the USDT `Transfer` event, check **from = Owner**, **to = Recipient**, and **amount = 1 USDT**.
 3. Compare the three USDT balances with step 3. For this payment alone, the expected changes are **owner −1, recipient +1, relayer 0**. The CLI reports the redemption cost under `Relayer transaction fee` and `Energy used`. Any **Owner-funded token approval** link has its own receipt and owner-paid cost.
 
 Viewing an explorer link only reads chain data. If the CLI times out after printing a transaction link, check that transaction’s status before rerunning the payment. An approval may already be confirmed even if redemption has yet to succeed.
@@ -83,9 +97,9 @@ Viewing an explorer link only reads chain data. If the CLI times out after print
 - [src/demo.ts](src/demo.ts) runs the approval, owner signature, and relayer-sponsored redemption.
 - [Article draft for X](article-for-x.txt) is plain text, ready to paste into the editor.
 
-| Nile contract | Address | Source |
+| Nile contract | Configuration variable | Source |
 | --- | --- | --- |
-| SUN Permit2 | `TYQuuhGbEMxF7nZxUHV3uHJxAVVAegNU9h` | [SUN deployment list](https://docs.sun.io/protocols/sunswap-v4/reference/contract/) |
-| Faucet USDT | `TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf` | [Nile faucet](https://nileex.io/join/getJoinPage) |
+| SUN Permit2 | `NILE_PERMIT2` | [SUN deployment list](https://docs.sun.io/protocols/sunswap-v4/reference/contract/) |
+| Faucet USDT | `NILE_USDT` | [Nile faucet](https://nileex.io/join/getJoinPage) |
 
 For the fields the contract hashes and the checks it performs during redemption, see SUN’s [PermitHash](https://github.com/sun-protocol/sunswap-permit2/blob/HEAD/contracts/libraries/PermitHash.sol) and [SignatureTransfer](https://github.com/sun-protocol/sunswap-permit2/blob/HEAD/contracts/SignatureTransfer.sol).

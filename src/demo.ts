@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { Contract, JsonRpcProvider, Wallet, ZeroAddress, formatUnits, verifyTypedData } from 'ethers';
 import { TronWeb } from 'tronweb';
-import { NILE, PERMIT2, USDT, checkDomain, domain, evmAddress, hasPayment, makePermit, paymentData, types } from './permit.ts';
+import { NILE_HOST, NILE_PERMIT2, NILE_USDT, checkDomain, domain, evmAddress, hasPayment, makePermit, paymentData, types } from './permit.ts';
 
 function demoWallet(variable: string, live: boolean) {
   if (!live) return Wallet.createRandom();
@@ -13,7 +13,7 @@ function demoWallet(variable: string, live: boolean) {
 
 // Sign the TRON transaction locally and wait for a solidified receipt.
 async function submit(label: string, contract: string, data: string, privateKey: string) {
-  const tron = new TronWeb({ fullHost: NILE, privateKey: privateKey.slice(2) });
+  const tron = new TronWeb({ fullHost: NILE_HOST, privateKey: privateKey.slice(2) });
   const { transaction } = await tron.transactionBuilder.triggerSmartContract(contract, '', {
     input: data.slice(2), txLocal: true, feeLimit: 100_000_000,
   });
@@ -45,13 +45,13 @@ async function main() {
   if (recipient === ZeroAddress || new Set([owner.address.toLowerCase(), relayer.address.toLowerCase(), recipient]).size !== 3) {
     throw new Error('Use three distinct addresses and a nonzero recipient.');
   }
-  const rpc = new JsonRpcProvider(NILE + '/jsonrpc', undefined, { batchMaxCount: 1, cacheTimeout: -1 });
+  const rpc = new JsonRpcProvider(NILE_HOST + '/jsonrpc', undefined, { batchMaxCount: 1, cacheTimeout: -1 });
   try {
-    const permit2 = new Contract(evmAddress(PERMIT2), [
+    const permit2 = new Contract(evmAddress(NILE_PERMIT2), [
       'function DOMAIN_SEPARATOR() view returns (bytes32)',
       'function nonceBitmap(address,uint256) view returns (uint256)',
     ], rpc);
-    const token = new Contract(evmAddress(USDT), [
+    const token = new Contract(evmAddress(NILE_USDT), [
       'function decimals() view returns (uint8)',
       'function balanceOf(address) view returns (uint256)',
       'function allowance(address,address) view returns (uint256)',
@@ -70,7 +70,7 @@ async function main() {
       if (await token.balanceOf(owner.address) < amount) throw new Error(`Fund ${from} with at least 1 Nile test USDT.`);
       const allowance = await token.allowance(owner.address, domain.verifyingContract);
       if (allowance < amount) {
-        const approve = (value: bigint) => submit('Owner-funded token approval', USDT,
+        const approve = (value: bigint) => submit('Owner-funded token approval', NILE_USDT,
           token.interface.encodeFunctionData('approve', [domain.verifyingContract, value]), owner.privateKey);
         if (allowance > 0n) await approve(0n);
         await approve(amount);
@@ -96,7 +96,7 @@ async function main() {
       return;
     }
 
-    const receipt = await submit('Relayer-sponsored payment', PERMIT2, data, relayer.privateKey);
+    const receipt = await submit('Relayer-sponsored payment', NILE_PERMIT2, data, relayer.privateKey);
     if (!hasPayment(receipt.log ?? [], owner.address, recipient, amount)) {
       throw new Error('Confirmed receipt is missing the expected USDT Transfer event.');
     }

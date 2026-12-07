@@ -7,10 +7,10 @@
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1"
   },
   "scripts": {
-    "demo": "node src/demo.ts",
+    "demo": "node --env-file-if-exists=.env src/demo.ts",
     "pay": "node --env-file-if-exists=.env src/demo.ts --pay",
     "check": "tsc --noEmit",
-    "test": "node --test test/*.test.ts"
+    "test": "node --env-file=.env.example --test test/*.test.ts"
   },
   "dependencies": {
     "ethers": "6.17.0",

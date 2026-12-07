@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { Wallet, verifyTypedData, id, zeroPadValue, toBeHex } from 'ethers';
-import { checkDomain, domain, evmAddress, hasPayment, makePermit, paymentAbi, paymentData, types, USDT } from '../src/permit.ts';
+import { checkDomain, domain, evmAddress, hasPayment, makePermit, paymentAbi, paymentData, types, NILE_USDT } from '../src/permit.ts';
 
 test('the local domain matches the deployed Nile domain separator', () => {
   checkDomain('0xe7b78607f21dc61c0f1743639a2e5e0389476396bb887563161db36f84149bb6');
@@ -17,7 +17,7 @@ test('the signed spender is the relayer and the calldata pays a separate recipie
   const signature = await owner.signTypedData(domain, types, permit);
   assert.equal(verifyTypedData(domain, types, permit, signature), owner.address);
   const call = paymentAbi.decodeFunctionData('permitTransferFrom', paymentData(permit, owner.address, recipient.address, signature, amount));
-  assert.equal(call.permit.permitted.token.toLowerCase(), evmAddress(USDT));
+  assert.equal(call.permit.permitted.token.toLowerCase(), evmAddress(NILE_USDT));
   assert.equal(call.permit.permitted.amount, amount);
   assert.equal(call.permit.nonce, permit.nonce);
   assert.equal(call.permit.deadline, BigInt(permit.deadline));
@@ -34,7 +34,7 @@ test('payment confirmation matches the token, parties and raw amount in one rece
   const recipient = Wallet.createRandom().address;
   const topics = [id('Transfer(address,address,uint256)'), zeroPadValue(owner, 32), zeroPadValue(recipient, 32)];
   const log = {
-    address: evmAddress(USDT).slice(2),
+    address: evmAddress(NILE_USDT).slice(2),
     topics: topics.map(topic => topic.slice(2).toLowerCase()),
     data: toBeHex(1_000_000, 32).slice(2),
   };
