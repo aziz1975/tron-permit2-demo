@@ -1,0 +1,26 @@
+{
+  "name": "tron-permit2-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || >=26.12.1"
+  },
+  "scripts": {
+    "demo": "node src/demo.ts",
+    "pay": "node --env-file-if-exists=.env src/demo.ts --pay",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "ethers": "6.17.0",
+    "tronweb": "6.5.2"
+  },
+  "overrides": {
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
