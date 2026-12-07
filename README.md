@@ -45,7 +45,14 @@ cp -n .env.example .env
 npm run demo
 ```
 
-**Debited: none. Credited: none.** The preview generates three temporary addresses, signs a ten-minute permit capped at one USDT, and asks Nile to simulate redemption for **zero** USDT. The simulation uses no wallet resources or TRX. Look for `Preview passed` on the last line. Use your own wallet addresses for the funded test in step 3.
+The temporary owner signs a permit for **up to 1 test USDT**. The preview requests **0 USDT** at redemption so you can exercise Permit2’s signature check with empty wallets.
+
+1. **Create temporary wallets locally.** npm runs `node --env-file-if-exists=.env src/demo.ts` without the `--pay` flag. The CLI reads `NILE_HOST`, `NILE_PERMIT2`, and `NILE_USDT` and generates fresh owner, relayer, and recipient addresses. It skips the configured wallet keys and recipient address.
+2. **Check the network and contracts.** The CLI connects to the `/jsonrpc` endpoint on `NILE_HOST`, verifies the Nile chain ID, and checks its signing domain against Permit2’s `DOMAIN_SEPARATOR()`. It reads the token’s `decimals()` to express one USDT in base units. Preview mode skips the balance check and token approval.
+3. **Sign the permit locally.** The permit names the token, amount cap, authorized relayer, random single-use nonce, and ten-minute deadline. The CLI checks Permit2’s `nonceBitmap` to confirm the nonce is unused. The temporary owner signs the permit, and the CLI verifies the signature against the owner’s address.
+4. **Simulate redemption on Nile.** The CLI sends an `eth_call` for `permitTransferFrom` with the relayer as caller, the temporary recipient as destination, and `requestedAmount = 0`. The node executes the call against the deployed contracts and discards the simulated changes, including nonce consumption.
+
+`Preview passed` means Nile accepted the signed permit for that zero-value redemption. **No account is debited or credited, and no wallet pays a network fee.** The funded test in step 3 requires your own wallets, sufficient USDT, and an allowance for Permit2.
 
 ### 3. Configure and fund three distinct Nile addresses
 
